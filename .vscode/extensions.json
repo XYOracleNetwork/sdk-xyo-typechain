@@ -1,7 +1,3 @@
 {
-  "recommendations": [
-    "dbaeumer.vscode-eslint",
-    "nomicfoundation.hardhat-solidity",
-    "kravets.vscode-publint"
-  ]
+  "recommendations": ["dbaeumer.vscode-eslint"]
 }
