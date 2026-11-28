@@ -1,12 +1,10 @@
-import { anyValue } from '@nomicfoundation/hardhat-chai-matchers/withArgs.js'
+import { anyValue } from '@nomicfoundation/hardhat-ethers-chai-matchers/withArgs'
 import type { HardhatEthersSigner } from '@nomicfoundation/hardhat-ethers/signers'
 import { expect } from 'chai'
 import type { BaseContract } from 'ethers'
-import hre from 'hardhat'
 
 import type { BridgeableToken, IGovernor } from '../../../typechain-types/index.js'
-
-const { ethers } = hre
+import { ethers } from './network.js'
 
 export const ProposalState = {
   Pending: 0n,

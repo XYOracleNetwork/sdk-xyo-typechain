@@ -1,12 +1,9 @@
-import { loadFixture } from '@nomicfoundation/hardhat-toolbox/network-helpers.js'
 import { expect } from 'chai'
-import hre from 'hardhat'
 
 import {
   advanceBlocks, deployAddressStakingV2, mintAndApprove,
 } from '../helpers/index.js'
-
-const { ethers } = hre
+import { ethers, loadFixture } from '../helpers/network.js'
 
 describe('AddressStakingV2.slashStake', () => {
   const amount = ethers.parseUnits('1000', 18)
@@ -88,7 +85,7 @@ describe('AddressStakingV2.slashStake', () => {
 
       await expect(
         staking.connect(owner).slashStake(other, amount / 2n),
-      ).to.be.reverted
+      ).to.revert(ethers)
       expect(await staking.active()).to.equal(amount)
       expect(await staking.activeByAddressStaked(other)).to.equal(0n)
       expect(await staking.activeByAddressStaked(staked)).to.equal(amount)
@@ -220,7 +217,7 @@ describe('AddressStakingV2.slashStake', () => {
 
     await expect(
       staking.connect(other).slashStake(staked, amount / 2n),
-    ).to.be.reverted
+    ).to.revert(ethers)
     expect(await staking.slashed()).to.equal(0n)
   })
 })

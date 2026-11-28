@@ -2,6 +2,7 @@ import type { HardhatEthersSigner } from '@nomicfoundation/hardhat-ethers/signer
 import { expect } from 'chai'
 
 import type { AddressStakingV2, BridgeableToken } from '../../../typechain-types/index.js'
+import { ethers } from './network.js'
 
 export const mintAndApprove = async (token: BridgeableToken, staker: HardhatEthersSigner, stakingContract: AddressStakingV2, amount: bigint) => {
   await token.mint(staker, amount)
@@ -16,7 +17,7 @@ export const expectMintToSucceed = async (token: BridgeableToken, caller: Hardha
 }
 
 export const expectMintToRevert = async (token: BridgeableToken, caller: HardhatEthersSigner, recipient: HardhatEthersSigner, amount: bigint) => {
-  await expect(token.connect(caller).mint(recipient.address, amount)).to.be.reverted
+  await expect(token.connect(caller).mint(recipient.address, amount)).to.revert(ethers)
 }
 
 export const mintToOwner = async (token: BridgeableToken, owner: HardhatEthersSigner, amount: bigint) => {

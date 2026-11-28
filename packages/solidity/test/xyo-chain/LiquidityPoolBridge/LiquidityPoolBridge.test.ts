@@ -1,17 +1,14 @@
 import type { HardhatEthersSigner } from '@nomicfoundation/hardhat-ethers/signers.js'
-import { loadFixture } from '@nomicfoundation/hardhat-toolbox/network-helpers.js'
-import { assertEx } from '@ariestools/sdk'
 import { expect } from 'chai'
 import { ZeroAddress } from 'ethers'
-import hre from 'hardhat'
 
 import {
   approveHotWallet, deployLiquidityPoolBridge, deployTestERC20,
   expectBridgeFromSucceed, expectBridgeToSucceed, expectMintToSucceed,
   fundHotWallet, mintToOwner, mintToUser,
 } from '../helpers/index.js'
-
-const { ethers } = hre
+import { assertEx } from '../helpers/guards.js'
+import { ethers, loadFixture } from '../helpers/network.js'
 
 describe('LiquidityPoolBridge', () => {
   const amount = ethers.parseUnits('1000000', 18)

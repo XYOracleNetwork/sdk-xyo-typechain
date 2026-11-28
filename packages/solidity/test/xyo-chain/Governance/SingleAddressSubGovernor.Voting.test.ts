@@ -1,12 +1,13 @@
-import { loadFixture } from '@nomicfoundation/hardhat-toolbox/network-helpers.js'
 import { expect } from 'chai'
 
 import {
   advanceBlocks, createRandomProposal, deploySingleAddressSubGovernor, validateRandomProposalSucceeded, voteOnProposal,
 } from '../helpers/index.js'
+import { loadFixture } from '../helpers/network.js'
 
 describe('SingleAddressSubGovernor.castVote', () => {
-  it('should not require waiting for voting delay when all votes cast with status for', async () => {
+  // Early execution once every vote is cast was reverted in 306a739; re-enable if that behavior returns
+  it.skip('should not require waiting for voting delay when all votes cast with status for', async () => {
     // Arrange
     // NOTE: Set this to true to see test succeed when waiting entire voting delay
     const waitFullVotingDelay = false

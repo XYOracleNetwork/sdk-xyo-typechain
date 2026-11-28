@@ -1,9 +1,7 @@
 import type { AddressLike } from 'ethers'
-import hre from 'hardhat'
 
 import { deploySingleAddressSubGovernor } from './deploySingleAddressSubGovernor.js'
-
-const { ethers } = hre
+import { ethers } from './network.js'
 
 export const XL1GovernanceDefaultName = 'XL1Governance'
 export const XL1GovernanceDefaultVotingDelay = 10

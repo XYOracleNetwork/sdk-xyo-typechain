@@ -1,8 +1,5 @@
-import hre from 'hardhat'
-
 import { deployAddressStakingV2 } from './deployAddressStakingV2.js'
-
-const { ethers } = hre
+import { ethers } from './network.js'
 
 /** Offense codes, indexed from one in the catalog's order. */
 export const OFFENSE_EQUIVOCATION = 1

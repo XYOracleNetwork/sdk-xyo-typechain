@@ -1,6 +1,4 @@
-import { loadFixture } from '@nomicfoundation/hardhat-toolbox/network-helpers.js'
 import { expect } from 'chai'
-import hre from 'hardhat'
 
 import type { SingleAddressSubGovernor } from '../../../typechain-types/index.js'
 import {
@@ -8,8 +6,7 @@ import {
   proposeToCallSmartContract, voteThroughSubGovernor,
   voteThroughSubGovernors,
 } from '../helpers/index.js'
-
-const { ethers } = hre
+import { ethers, loadFixture } from '../helpers/network.js'
 
 describe('GovernorGroup', () => {
   it('should allow adding governors', async () => {

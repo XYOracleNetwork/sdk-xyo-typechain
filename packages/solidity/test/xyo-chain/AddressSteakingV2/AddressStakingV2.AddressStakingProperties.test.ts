@@ -1,12 +1,9 @@
-import { loadFixture } from '@nomicfoundation/hardhat-toolbox/network-helpers.js'
 import { expect } from 'chai'
-import hre from 'hardhat'
 
 import {
   advanceBlocks, deployAddressStakingV2, mintAndApprove,
 } from '../helpers/index.js'
-
-const { ethers } = hre
+import { ethers, loadFixture } from '../helpers/network.js'
 
 describe('AddressStakingV2.AddressStakingProperties', () => {
   const amount = ethers.parseUnits('1000', 18)

@@ -1,10 +1,7 @@
-import { loadFixture } from '@nomicfoundation/hardhat-toolbox/network-helpers.js'
 import { expect } from 'chai'
-import hre from 'hardhat'
 
 import { deployAddressStakingV2 } from '../helpers/index.js'
-
-const { ethers } = hre
+import { ethers, loadFixture } from '../helpers/network.js'
 
 describe('AddressStakingV2.setMinStake', () => {
   describe('when called by owner', () => {
@@ -33,7 +30,7 @@ describe('AddressStakingV2.setMinStake', () => {
       const updated = original + 1n
       await expect(
         staking.connect(nonOwner).setMinStake(updated),
-      ).to.be.reverted
+      ).to.revert(ethers)
 
       // Assert
       expect(await staking.minStake()).to.equal(original)

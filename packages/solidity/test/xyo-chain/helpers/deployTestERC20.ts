@@ -1,6 +1,4 @@
-import hre from 'hardhat'
-
-const { ethers } = hre
+import { ethers } from './network.js'
 
 export const deployTestERC20 = async (name = 'Test Token', symbol = 'TEST') => {
   const TokenFactory = await ethers.getContractFactory('BridgeableToken')

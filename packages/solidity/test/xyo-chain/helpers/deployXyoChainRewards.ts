@@ -1,6 +1,4 @@
-import hre from 'hardhat'
-
-const { ethers } = hre
+import { ethers } from './network.js'
 
 const defaultConfig = {
   initialReward: 1000n,

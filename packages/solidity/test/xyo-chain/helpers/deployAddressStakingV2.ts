@@ -1,8 +1,6 @@
-import hre from 'hardhat'
-
 import { deployTestERC20 } from './deployTestERC20.js'
+import { ethers } from './network.js'
 import { NETWORK_STAKING_ADDRESS } from './networkStaking.js'
-const { ethers } = hre
 
 export const deployAddressStakingV2 = async (minWithdrawalBlocks = 3, maxStakersPerAddress = 3) => {
   const { token } = await deployTestERC20()

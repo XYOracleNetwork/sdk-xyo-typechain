@@ -1,10 +1,7 @@
-import { loadFixture } from '@nomicfoundation/hardhat-toolbox/network-helpers.js'
 import { expect } from 'chai'
-import hre from 'hardhat'
 
 import { deploySingleAddressSubGovernor } from '../helpers/index.js'
-
-const { ethers } = hre
+import { ethers, loadFixture } from '../helpers/network.js'
 
 describe('SingleAddressSubGovernor', () => {
   it('should return correct vote weight for owner', async () => {

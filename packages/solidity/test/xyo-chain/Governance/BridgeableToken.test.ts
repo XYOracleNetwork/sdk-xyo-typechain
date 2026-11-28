@@ -1,15 +1,12 @@
 import type { HardhatEthersSigner } from '@nomicfoundation/hardhat-ethers/signers.js'
-import { loadFixture } from '@nomicfoundation/hardhat-toolbox/network-helpers.js'
-import { assertEx } from '@ariestools/sdk'
 import { expect } from 'chai'
-import hre from 'hardhat'
 
 import type { BridgeableToken } from '../../../typechain-types/index.js'
 import {
   deployBridgeableToken, expectMintToRevert, expectMintToSucceed, mintToOwner,
 } from '../helpers/index.js'
-
-const { ethers } = hre
+import { assertEx } from '../helpers/guards.js'
+import { ethers, loadFixture } from '../helpers/network.js'
 
 describe('BridgeableToken', () => {
   const amount = ethers.parseUnits('1000000', 18)
@@ -132,7 +129,7 @@ describe('BridgeableToken', () => {
 
         await mintToOwner(token, owner, amount / 2n)
 
-        await expect(token.bridge(amount, destination.address)).to.be.reverted
+        await expect(token.bridge(amount, destination.address)).to.revert(ethers)
       })
     })
     describe('when called by non-owner', () => {
@@ -167,7 +164,7 @@ describe('BridgeableToken', () => {
 
         await expectMintToSucceed(token, owner, recipient, amount / 2n)
 
-        await expect(token.bridge(amount, bridgeToAddress.address)).to.be.reverted
+        await expect(token.bridge(amount, bridgeToAddress.address)).to.revert(ethers)
       })
     })
   })

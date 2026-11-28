@@ -1,7 +1,7 @@
-import { loadFixture } from '@nomicfoundation/hardhat-toolbox/network-helpers.js'
 import { expect } from 'chai'
 
 import { deployAddressStakingV2 } from '../helpers/index.js'
+import { loadFixture } from '../helpers/network.js'
 
 describe('AddressStakingV2.TransferStake', () => {
   describe('stakingTokenAddress', () => {

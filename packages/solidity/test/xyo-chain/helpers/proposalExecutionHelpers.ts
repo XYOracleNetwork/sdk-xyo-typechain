@@ -1,13 +1,11 @@
 import type { HardhatEthersSigner } from '@nomicfoundation/hardhat-ethers/signers'
 import { expect } from 'chai'
 import type { BaseContract, BigNumberish } from 'ethers'
-import hre from 'hardhat'
 
 import type { IGovernor } from '../../../typechain-types'
 import { advanceBlocks } from './evmHelpers.js'
+import { ethers } from './network.js'
 import { ProposalState } from './proposalHelpers.js'
-
-const { ethers } = hre
 
 export interface PassAndExecuteProposalArgs {
   calldatas: string[]

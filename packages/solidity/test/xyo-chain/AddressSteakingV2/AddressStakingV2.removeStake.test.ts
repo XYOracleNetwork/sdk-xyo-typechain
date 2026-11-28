@@ -1,10 +1,7 @@
-import { loadFixture } from '@nomicfoundation/hardhat-toolbox/network-helpers.js'
 import { expect } from 'chai'
-import hre from 'hardhat'
 
 import { deployAddressStakingV2, mintAndApprove } from '../helpers/index.js'
-
-const { ethers } = hre
+import { ethers, loadFixture } from '../helpers/network.js'
 
 describe('AddressStakingV2.removeStake', () => {
   const amount = ethers.parseUnits('1000', 18)
@@ -48,7 +45,7 @@ describe('AddressStakingV2.removeStake', () => {
 
     await expect(
       staking.connect(staker).removeStake(1),
-    ).to.be.reverted
+    ).to.revert(ethers)
     describe('removeStake', () => {})
   })
 })

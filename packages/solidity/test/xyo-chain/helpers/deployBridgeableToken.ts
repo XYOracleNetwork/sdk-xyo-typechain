@@ -1,6 +1,4 @@
-import hre from 'hardhat'
-
-const { ethers } = hre
+import { ethers } from './network.js'
 
 export const deployBridgeableToken = async (name = 'Test Token', symbol = 'TEST') => {
   // Deploy a BridgeableToken token to use as staking token

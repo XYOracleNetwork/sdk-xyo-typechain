@@ -1,6 +1,4 @@
-import { loadFixture } from '@nomicfoundation/hardhat-toolbox/network-helpers.js'
 import { expect } from 'chai'
-import hre from 'hardhat'
 
 import type { VoteType } from '../../helpers/index.js'
 import {
@@ -13,8 +11,7 @@ import {
   XL1GovernanceDefaultVotingDelay,
   XL1GovernanceDefaultVotingPeriod,
 } from '../../helpers/index.js'
-
-const { ethers } = hre
+import { ethers, loadFixture } from '../../helpers/network.js'
 
 describe('XL1Governance', () => {
   describe('clock', () => {
@@ -129,7 +126,7 @@ describe('XL1Governance', () => {
         // Execute the parent proposal
         await expect(
           xl1Governance.execute(targets, values, calldatas, descriptionHash),
-        ).to.be.reverted
+        ).to.revert(ethers)
 
         // Validate proposal succeeded
         await validateRandomProposalFailed(ctx)

@@ -1,8 +1,7 @@
-import { isDefined, isUndefined } from '@ariestools/sdk'
 import { getAddress } from 'ethers'
-import hre from 'hardhat'
 
-const { ethers } = hre
+import { isDefined, isUndefined } from './guards.js'
+import { ethers } from './network.js'
 
 const DefaultMaxBridgeAmount = ethers.parseUnits('1000000000', 18)
 

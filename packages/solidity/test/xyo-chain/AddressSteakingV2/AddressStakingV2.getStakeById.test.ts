@@ -1,10 +1,7 @@
-import { loadFixture } from '@nomicfoundation/hardhat-toolbox/network-helpers.js'
 import { expect } from 'chai'
-import hre from 'hardhat'
 
 import { deployAddressStakingV2, mintAndApprove } from '../helpers/index.js'
-
-const { ethers } = hre
+import { ethers, loadFixture } from '../helpers/network.js'
 
 describe('AddressStakingV2.getStakeById', () => {
   it('should correctly record multiple stakes in unique stake IDs', async () => {
@@ -58,6 +55,6 @@ describe('AddressStakingV2.getStakeById', () => {
 
     await expect(
       staking.getStakeById(0),
-    ).to.be.reverted
+    ).to.revert(ethers)
   })
 })

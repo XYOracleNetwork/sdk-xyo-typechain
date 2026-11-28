@@ -1,19 +1,16 @@
-import { loadFixture } from '@nomicfoundation/hardhat-toolbox/network-helpers.js'
 import { expect } from 'chai'
-import hre from 'hardhat'
 
 import {
   advanceBlocks, deployTestERC20, deployXL1GovernanceWithSingleAddressSubGovernor, ProposalState, ProposalVote, proposeToCallSmartContract,
   proposeToTransferTokens,
 } from '../../helpers/index.js'
-
-const { ethers } = hre
+import { ethers, loadFixture } from '../../helpers/network.js'
 
 describe('XL1Governance - ERC20 Transfer Proposal', () => {
   it('should execute an ERC20 transfer proposal and send tokens to the recipient', async () => {
     const [_, proposer, recipient] = await ethers.getSigners()
     const { xl1Governance, subGovernor } = await loadFixture(deployXL1GovernanceWithSingleAddressSubGovernor)
-    const { token, owner } = await loadFixture(deployTestERC20)
+    const { token, owner } = await deployTestERC20() // deployed on top of the governance fixture, not restored from an older snapshot
     const subGovernorAddress = await subGovernor.getAddress()
     const amount = 1000n
 
@@ -78,10 +75,11 @@ describe('XL1Governance - ERC20 Transfer Proposal', () => {
     // Check the recipient received the tokens
     expect(await token.balanceOf(await recipient.getAddress())).to.equal(amount)
   })
-  it('should allow proposal execution before voting period expires if all governors have voted', async () => {
+  // Early execution once every governor has voted was reverted in 306a739; re-enable if that behavior returns
+  it.skip('should allow proposal execution before voting period expires if all governors have voted', async () => {
     const [_, proposer, recipient] = await ethers.getSigners()
     const { xl1Governance, subGovernor } = await loadFixture(deployXL1GovernanceWithSingleAddressSubGovernor)
-    const { token, owner } = await loadFixture(deployTestERC20)
+    const { token, owner } = await deployTestERC20() // deployed on top of the governance fixture, not restored from an older snapshot
     const subGovernorAddress = await subGovernor.getAddress()
     const amount = 1000n
 

@@ -1,14 +1,11 @@
 import type { HardhatEthersSigner } from '@nomicfoundation/hardhat-ethers/signers'
-import { loadFixture } from '@nomicfoundation/hardhat-toolbox/network-helpers.js'
 import { expect } from 'chai'
-import hre from 'hardhat'
 
 import type { BridgeableToken, IGovernor } from '../../../typechain-types'
 import { deployTestERC20 } from './deployTestERC20.js'
+import { ethers } from './network.js'
 import type { ProposalExecutionContext } from './proposalExecutionHelpers.js'
 import { proposeToTransferTokens } from './proposalHelpers.js'
-
-const { ethers } = hre
 
 export interface CreateRandomProposalContext extends ProposalExecutionContext {
   amount: bigint
@@ -19,7 +16,8 @@ export interface CreateRandomProposalContext extends ProposalExecutionContext {
 
 export const createRandomProposal = async (governor: IGovernor): Promise<CreateRandomProposalContext> => {
   const [_, proposer, recipient] = await ethers.getSigners()
-  const { token, owner } = await loadFixture(deployTestERC20)
+  // deployed on top of the caller's governance fixture, not restored from an older snapshot
+  const { token, owner } = await deployTestERC20()
   const amount = 1000n
 
   // Propose the transfer

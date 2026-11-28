@@ -1,7 +1,7 @@
-import { loadFixture } from '@nomicfoundation/hardhat-toolbox/network-helpers.js'
 import { expect } from 'chai'
 
 import { deployXyoChain } from '../helpers/index.js'
+import { loadFixture } from '../helpers/network.js'
 
 describe('XyoChain', () => {
   describe('chainId', () => {

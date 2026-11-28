@@ -1,10 +1,9 @@
 import type { HardhatEthersSigner } from '@nomicfoundation/hardhat-ethers/signers'
-import { assertEx } from '@ariestools/sdk'
-import { isDefined } from '@ariestools/sdk'
 import { expect } from 'chai'
 import { type AddressLike, ethers } from 'ethers'
 
 import type { BridgeableToken, LiquidityPoolBridge } from '../../../typechain-types'
+import { assertEx, isDefined } from './guards.js'
 
 export const approveHotWallet = async (token: BridgeableToken, hotWallet: HardhatEthersSigner, bridgeAddress: string, amount: bigint) => {
   await token.connect(hotWallet).approve(bridgeAddress, amount)
