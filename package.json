@@ -44,8 +44,8 @@
   },
   "devDependencies": {
     "@ariestools/eslint-config-flat": "~9.0.2",
-    "@ariestools/toolchain": "~9.0.2",
-    "@ariestools/tsconfig": "~9.0.2",
+    "@ariestools/toolchain": "~11.4.0",
+    "@ariestools/tsconfig": "~11.4.0",
     "@stylistic/eslint-plugin": "~5.10.0",
     "@types/node": "~26.2.0",
     "@typescript-eslint/eslint-plugin": "~8.67.0",
