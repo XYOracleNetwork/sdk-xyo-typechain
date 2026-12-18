@@ -1,6 +1,6 @@
-import type { XyTsupConfig } from '@ariestools/toolchain'
+import type { XyConfig } from '@ariestools/toolchain'
 
-const config: XyTsupConfig = {
+const config: XyConfig = {
   compile: {
     entryMode: 'all',
     neutral: true,
