@@ -123,7 +123,8 @@ class StakingModel {
   slash(staked: string, requested: bigint, block: bigint): bigint | undefined {
     const slots = this.pruned(staked, block)
     if (slots.length === 0) return undefined
-    const atRisk = this.active(staked) + this.pending(staked)
+    const atRisk = slots.reduce((sum, id) => sum + this.stakes[Number(id)].amount, 0n)
+    if (atRisk === 0n) return undefined
     const amount = atRisk < requested ? atRisk : requested
     const ratio = (amount * 100_000n) / atRisk
     let total = 0n
