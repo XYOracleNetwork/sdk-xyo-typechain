@@ -181,7 +181,7 @@ contract SlashModuleV1 is EIP712 {
         require(
             signedStake * 2 > staking.active(),
             "SlashModule: need majority of active stake"
-        )
+        );
 
         certId = _nextCertificateId++;
         certificates[certId] = PendingCertificate({
