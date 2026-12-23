@@ -145,6 +145,23 @@ describe('SlashModuleV1', () => {
         .to.be.revertedWith('SlashModule: amount over ceiling')
     })
 
+    it('refuses a count-only quorum whose signers hold a minority of active stake', async () => {
+      const fixture = await loadFixture(deploySlashModuleV1)
+      const [, , accused, v1, v2, reporter] = await ethers.getSigners()
+      const whale = ethers.parseUnits('1000', 18)
+      const dust = fixture.minValidatorStake
+
+      await stakeOn(fixture, accused, accused.address, whale)
+      await stakeOn(fixture, v1, v1.address, dust)
+      await stakeOn(fixture, v2, v2.address, dust)
+
+      const cert = certificateFor(accused.address, reporter.address, whale / 100n)
+      const signatures = await signCertificate(fixture.slashModule, cert, [v1, v2])
+
+      await expect(fixture.slashModule.submitCertificate(cert, signatures))
+        .to.be.revertedWith('SlashModule: need majority of active stake')
+    })
+
     it('refuses a second certificate for the same adjudication', async () => {
       const fixture = await loadFixture(deploySlashModuleV1)
       const [, , accused, v1, v2, reporter] = await ethers.getSigners()

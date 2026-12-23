@@ -121,6 +121,11 @@ contract SlashModuleV1 is EIP712 {
      *      makes "distinct signers" checkable in one pass without storing anything, so a caller
      *      cannot reach quorum by repeating one signature.
      *
+     *      A fixed signer *count* is not enough: anyone can self-stake `minValidatorStake` on
+     *      `quorumCount` fresh addresses and otherwise certify a slash against a whale. In
+     *      addition to the count, the sum of `activeByAddressStaked` over the signers must be a
+     *      strict majority of `staking.active()` (all active stake, including the accused).
+     *
      *      The amount ceiling is measured against active stake only, because stake that is
      *      removed but not yet withdrawn has no external per-address view. That under-counts an
      *      accused who is part-way out, which is the safe direction: the staking contract clamps
@@ -159,16 +164,24 @@ contract SlashModuleV1 is EIP712 {
         );
 
         address previous = address(0);
+        uint256 signedStake = 0;
         for (uint256 i = 0; i < signatures.length; i++) {
             address signer = ECDSA.recover(digest, signatures[i]);
             require(signer > previous, "SlashModule: signatures unordered or repeated");
             require(signer != cert.accused, "SlashModule: accused cannot sign");
+            uint256 signerStake = staking.activeByAddressStaked(signer);
             require(
-                staking.activeByAddressStaked(signer) >= minValidatorStake,
+                signerStake >= minValidatorStake,
                 "SlashModule: signer below minimum stake"
             );
+            signedStake += signerStake;
             previous = signer;
         }
+        // count-only quorum is sybilable; require a majority of all active stake
+        require(
+            signedStake * 2 > staking.active(),
+            "SlashModule: need majority of active stake"
+        )
 
         certId = _nextCertificateId++;
         certificates[certId] = PendingCertificate({
