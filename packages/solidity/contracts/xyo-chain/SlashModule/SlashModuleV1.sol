@@ -62,6 +62,8 @@ contract SlashModuleV1 is EIP712 {
     uint256 public immutable quorumCount;
     /// @notice Stake a signer must hold for its signature to count.
     uint256 public immutable minValidatorStake;
+    /// @notice Minimum aggregate signing stake, even if little stake remains outside the accused.
+    uint256 public immutable minQuorumStake;
 
     /// @notice Slash fraction per offense code, in basis points.
     mapping(uint8 => uint16) public slashFractionBps;
@@ -87,6 +89,7 @@ contract SlashModuleV1 is EIP712 {
      * @param executionDelayBlocks_ Blocks between submission and execution.
      * @param quorumCount_ Distinct qualifying signatures a certificate needs.
      * @param minValidatorStake_ Stake a signer must hold to count toward quorum.
+     * @param minQuorumStake_ Independent signing weight floor in the staking token's smallest unit.
      * @param offenseCodes_ Offense codes to configure fractions for.
      * @param fractionsBps_ Slash fraction for each offense code, in basis points.
      */
@@ -97,6 +100,7 @@ contract SlashModuleV1 is EIP712 {
         uint256 executionDelayBlocks_,
         uint256 quorumCount_,
         uint256 minValidatorStake_,
+        uint256 minQuorumStake_,
         uint8[] memory offenseCodes_,
         uint16[] memory fractionsBps_
     ) EIP712("XL1SlashModule", "1") {
@@ -109,6 +113,8 @@ contract SlashModuleV1 is EIP712 {
         executionDelayBlocks = executionDelayBlocks_;
         quorumCount = quorumCount_;
         minValidatorStake = minValidatorStake_;
+        require(minQuorumStake_ > 0, "SlashModule: quorum stake required");
+        minQuorumStake = minQuorumStake_;
         for (uint256 i = 0; i < offenseCodes_.length; i++) {
             require(fractionsBps_[i] <= 10000, "SlashModule: fraction over 100%");
             slashFractionBps[offenseCodes_[i]] = fractionsBps_[i];
@@ -121,10 +127,10 @@ contract SlashModuleV1 is EIP712 {
      *      makes "distinct signers" checkable in one pass without storing anything, so a caller
      *      cannot reach quorum by repeating one signature.
      *
-     *      A fixed signer *count* is not enough: anyone can self-stake `minValidatorStake` on
-     *      `quorumCount` fresh addresses and otherwise certify a slash against a whale. In
-     *      addition to the count, the sum of `activeByAddressStaked` over the signers must be a
-     *      strict majority of `staking.active()` (all active stake, including the accused).
+     *      The accused cannot sign, so exclude its stake from the majority denominator too.
+     *      A fixed signing weight floor prevents a small residual electorate from certifying a
+     *      slash with only the minimum number of lightly staked addresses. If the remaining
+     *      active stake falls below this floor, certification pauses until it recovers.
      *
      *      The amount ceiling is measured against active stake only, because stake that is
      *      removed but not yet withdrawn has no external per-address view. That under-counts an
@@ -145,7 +151,8 @@ contract SlashModuleV1 is EIP712 {
 
         uint16 fraction = slashFractionBps[cert.offenseCode];
         require(fraction > 0, "SlashModule: unknown offense code");
-        uint256 ceiling = (staking.activeByAddressStaked(cert.accused) * fraction) / 10000;
+        uint256 accusedStake = staking.activeByAddressStaked(cert.accused);
+        uint256 ceiling = (accusedStake * fraction) / 10000;
         require(cert.amount <= ceiling, "SlashModule: amount over ceiling");
 
         bytes32 digest = _hashTypedDataV4(
@@ -177,11 +184,9 @@ contract SlashModuleV1 is EIP712 {
             signedStake += signerStake;
             previous = signer;
         }
-        // count-only quorum is sybilable; require a majority of all active stake
-        require(
-            signedStake * 2 > staking.active(),
-            "SlashModule: need majority of active stake"
-        );
+        require(signedStake >= minQuorumStake, "SlashModule: signing stake below floor");
+        uint256 otherStake = staking.active() - accusedStake;
+        require(signedStake > otherStake / 2, "SlashModule: need majority of non-accused stake");
 
         certId = _nextCertificateId++;
         certificates[certId] = PendingCertificate({

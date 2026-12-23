@@ -15,6 +15,8 @@ export const SlashModuleV1Module = buildModule('SlashModuleV1', (m: IgnitionModu
   const executionDelayBlocks = m.getParameter('executionDelayBlocks')
   const quorumCount = m.getParameter('quorumCount')
   const minValidatorStake = m.getParameter('minValidatorStake')
+  // No default. Set the independent floor in token base units for this network.
+  const minQuorumStake = m.getParameter('minQuorumStake')
   const offenseCodes = m.getParameter('offenseCodes')
   const fractionsBps = m.getParameter('fractionsBps')
 
@@ -25,6 +27,7 @@ export const SlashModuleV1Module = buildModule('SlashModuleV1', (m: IgnitionModu
     executionDelayBlocks,
     quorumCount,
     minValidatorStake,
+    minQuorumStake,
     offenseCodes,
     fractionsBps,
   ])

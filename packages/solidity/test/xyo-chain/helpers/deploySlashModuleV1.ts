@@ -16,9 +16,12 @@ export const deploySlashModuleV1 = async (
   quorumCount = 2,
   guardianSunsetBlocks = 1000,
 ) => {
-  const { staking, token, maxStakersPerAddress } = await deployAddressStakingV2(3, 10)
+  const {
+    staking, token, maxStakersPerAddress,
+  } = await deployAddressStakingV2(3, 10)
   const [owner, guardian] = await ethers.getSigners()
   const minValidatorStake = ethers.parseUnits('100', 18)
+  const minQuorumStake = ethers.parseUnits('500', 18)
   const sunsetBlock = BigInt(await ethers.provider.getBlockNumber()) + BigInt(guardianSunsetBlocks)
 
   const Module = await ethers.getContractFactory('SlashModuleV1')
@@ -29,6 +32,7 @@ export const deploySlashModuleV1 = async (
     executionDelayBlocks,
     quorumCount,
     minValidatorStake,
+    minQuorumStake,
     [OFFENSE_EQUIVOCATION, OFFENSE_INVALID_BLOCK],
     [1500, 500],
   )
@@ -40,6 +44,7 @@ export const deploySlashModuleV1 = async (
     guardian,
     maxStakersPerAddress,
     minValidatorStake,
+    minQuorumStake,
     owner,
     quorumCount,
     slashModule,
@@ -83,7 +88,9 @@ export const signCertificate = async (
   cert: Record<string, unknown>,
   signers: { address: string; signTypedData: (d: object, t: object, m: object) => Promise<string> }[],
 ) => {
-  const { domain, types, message } = await certificateTypedData(slashModule, cert)
+  const {
+    domain, types, message,
+  } = await certificateTypedData(slashModule, cert)
   const signed = await Promise.all(signers.map(async signer => ({
     address: signer.address.toLowerCase(),
     signature: await signer.signTypedData(domain, types, message),

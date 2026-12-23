@@ -52,7 +52,7 @@ describe('SlashModuleV1', () => {
   describe('submitCertificate', () => {
     it('queues a certificate signed by a quorum of staked validators', async () => {
       const fixture = await loadFixture(deploySlashModuleV1)
-      const [, , accused, v1, v2, reporter] = await ethers.getSigners()
+      const [accused, v1, v2, reporter] = (await ethers.getSigners()).slice(2)
       const stake = ethers.parseUnits('1000', 18)
 
       await stakeOn(fixture, accused, accused.address, stake)
@@ -68,7 +68,7 @@ describe('SlashModuleV1', () => {
 
     it('rejects a quorum short of the required count', async () => {
       const fixture = await loadFixture(deploySlashModuleV1)
-      const [, , accused, v1, , reporter] = await ethers.getSigners()
+      const [accused, v1, , reporter] = (await ethers.getSigners()).slice(2)
       const stake = ethers.parseUnits('1000', 18)
 
       await stakeOn(fixture, accused, accused.address, stake)
@@ -83,7 +83,7 @@ describe('SlashModuleV1', () => {
 
     it('refuses a signer below the minimum stake', async () => {
       const fixture = await loadFixture(deploySlashModuleV1)
-      const [, , accused, v1, v2, reporter] = await ethers.getSigners()
+      const [accused, v1, v2, reporter] = (await ethers.getSigners()).slice(2)
       const stake = ethers.parseUnits('1000', 18)
 
       await stakeOn(fixture, accused, accused.address, stake)
@@ -100,7 +100,7 @@ describe('SlashModuleV1', () => {
 
     it('refuses a signature from the accused', async () => {
       const fixture = await loadFixture(deploySlashModuleV1)
-      const [, , accused, v1, , reporter] = await ethers.getSigners()
+      const [accused, v1, , reporter] = (await ethers.getSigners()).slice(2)
       const stake = ethers.parseUnits('1000', 18)
 
       await stakeOn(fixture, accused, accused.address, stake)
@@ -115,7 +115,7 @@ describe('SlashModuleV1', () => {
 
     it('cannot reach quorum by repeating one signature', async () => {
       const fixture = await loadFixture(deploySlashModuleV1)
-      const [, , accused, v1, , reporter] = await ethers.getSigners()
+      const [accused, v1, , reporter] = (await ethers.getSigners()).slice(2)
       const stake = ethers.parseUnits('1000', 18)
 
       await stakeOn(fixture, accused, accused.address, stake)
@@ -130,7 +130,7 @@ describe('SlashModuleV1', () => {
 
     it('refuses an amount above the offense ceiling', async () => {
       const fixture = await loadFixture(deploySlashModuleV1)
-      const [, , accused, v1, v2, reporter] = await ethers.getSigners()
+      const [accused, v1, v2, reporter] = (await ethers.getSigners()).slice(2)
       const stake = ethers.parseUnits('1000', 18)
 
       await stakeOn(fixture, accused, accused.address, stake)
@@ -145,9 +145,9 @@ describe('SlashModuleV1', () => {
         .to.be.revertedWith('SlashModule: amount over ceiling')
     })
 
-    it('refuses a count-only quorum whose signers hold a minority of active stake', async () => {
+    it('refuses a count-only quorum below the signing floor even when no other validators remain', async () => {
       const fixture = await loadFixture(deploySlashModuleV1)
-      const [, , accused, v1, v2, reporter] = await ethers.getSigners()
+      const [accused, v1, v2, reporter] = (await ethers.getSigners()).slice(2)
       const whale = ethers.parseUnits('1000', 18)
       const dust = fixture.minValidatorStake
 
@@ -159,12 +159,41 @@ describe('SlashModuleV1', () => {
       const signatures = await signCertificate(fixture.slashModule, cert, [v1, v2])
 
       await expect(fixture.slashModule.submitCertificate(cert, signatures))
-        .to.be.revertedWith('SlashModule: need majority of active stake')
+        .to.be.revertedWith('SlashModule: signing stake below floor')
+    })
+
+    it('allows a majority-stake accused to be slashed when the other signers meet the floor', async () => {
+      const fixture = await loadFixture(deploySlashModuleV1)
+      const [accused, v1, v2, reporter] = (await ethers.getSigners()).slice(2)
+      const floor = fixture.minQuorumStake
+      await stakeOn(fixture, accused, accused.address, floor * 3n)
+      await stakeOn(fixture, v1, v1.address, floor / 2n)
+      await stakeOn(fixture, v2, v2.address, floor / 2n)
+      const cert = certificateFor(accused.address, reporter.address, floor / 100n)
+      const signatures = await signCertificate(fixture.slashModule, cert, [v1, v2])
+
+      await expect(fixture.slashModule.submitCertificate(cert, signatures))
+        .to.emit(fixture.slashModule, 'CertificateSubmitted')
+    })
+
+    it('requires strictly more than half the remaining stake even when the floor is met', async () => {
+      const fixture = await loadFixture(deploySlashModuleV1)
+      const [accused, v1, v2, reporter, other] = (await ethers.getSigners()).slice(2)
+      const floor = fixture.minQuorumStake
+      await stakeOn(fixture, accused, accused.address, floor * 3n)
+      await stakeOn(fixture, v1, v1.address, floor / 2n)
+      await stakeOn(fixture, v2, v2.address, floor / 2n)
+      await stakeOn(fixture, other, other.address, floor)
+      const cert = certificateFor(accused.address, reporter.address, floor / 100n)
+      const signatures = await signCertificate(fixture.slashModule, cert, [v1, v2])
+
+      await expect(fixture.slashModule.submitCertificate(cert, signatures))
+        .to.be.revertedWith('SlashModule: need majority of non-accused stake')
     })
 
     it('refuses a second certificate for the same adjudication', async () => {
       const fixture = await loadFixture(deploySlashModuleV1)
-      const [, , accused, v1, v2, reporter] = await ethers.getSigners()
+      const [accused, v1, v2, reporter] = (await ethers.getSigners()).slice(2)
       const stake = ethers.parseUnits('1000', 18)
 
       await stakeOn(fixture, accused, accused.address, stake)
@@ -183,7 +212,7 @@ describe('SlashModuleV1', () => {
   describe('execute', () => {
     const queueCertificate = async () => {
       const fixture = await loadFixture(deploySlashModuleV1)
-      const [, , accused, v1, v2, reporter] = await ethers.getSigners()
+      const [accused, v1, v2, reporter] = (await ethers.getSigners()).slice(2)
       const stake = ethers.parseUnits('1000', 18)
 
       await stakeOn(fixture, accused, accused.address, stake)
@@ -222,7 +251,7 @@ describe('SlashModuleV1', () => {
 
     it('can be executed by anyone, not only the submitter', async () => {
       const { executionDelayBlocks, slashModule } = await queueCertificate()
-      const [, , , , , , stranger] = await ethers.getSigners()
+      const stranger = (await ethers.getSigners())[6]
 
       await advanceBlocks(executionDelayBlocks)
       await expect(slashModule.connect(stranger).execute(0)).to.emit(slashModule, 'CertificateExecuted')
@@ -244,7 +273,7 @@ describe('SlashModuleV1', () => {
   describe('cancel', () => {
     const queueCertificate = async () => {
       const fixture = await loadFixture(deploySlashModuleV1)
-      const [, , accused, v1, v2, reporter] = await ethers.getSigners()
+      const [accused, v1, v2, reporter] = (await ethers.getSigners()).slice(2)
       const stake = ethers.parseUnits('1000', 18)
 
       await stakeOn(fixture, accused, accused.address, stake)
@@ -258,7 +287,9 @@ describe('SlashModuleV1', () => {
     }
 
     it('lets the guardian stop a queued certificate', async () => {
-      const { guardian, slashModule, executionDelayBlocks } = await queueCertificate()
+      const {
+        guardian, slashModule, executionDelayBlocks,
+      } = await queueCertificate()
 
       await expect(slashModule.connect(guardian).cancel(0)).to.emit(slashModule, 'CertificateCancelled')
       await advanceBlocks(executionDelayBlocks)
@@ -267,13 +298,13 @@ describe('SlashModuleV1', () => {
 
     it('is closed to everyone but the guardian', async () => {
       const { slashModule } = await queueCertificate()
-      const [, , , , , , stranger] = await ethers.getSigners()
+      const stranger = (await ethers.getSigners())[6]
       await expect(slashModule.connect(stranger).cancel(0)).to.be.revertedWith('SlashModule: guardian only')
     })
 
     it('stops working after the sunset block, permanently', async () => {
       const fixture = await loadFixture(deploySlashModuleV1)
-      const [, , accused, v1, v2, reporter] = await ethers.getSigners()
+      const [accused, v1, v2, reporter] = (await ethers.getSigners()).slice(2)
       const stake = ethers.parseUnits('1000', 18)
 
       await stakeOn(fixture, accused, accused.address, stake)
