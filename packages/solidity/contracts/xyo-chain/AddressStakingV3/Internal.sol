@@ -275,8 +275,14 @@ abstract contract AddressStakingInternal is
 
         require(stakeIds.length > 0, "Staking: no stakes to slash");
 
-        uint256 atRiskStake = _activeAmountByAddressStaked[stakedAddress] +
-            _pendingAmountByAddressStaked[stakedAddress];
+        // at-risk is the set we are about to slash, not the address totals.
+        // _removeWithdrawableStakes has already dropped pending that passed the
+        // withdrawal delay, but those amounts are still in _pendingAmountByAddressStaked.
+        uint256 atRiskStake = 0;
+        for (uint256 i = 0; i < stakeIds.length; i++) {
+            atRiskStake += _allStakes[stakeIds[i]].amount;
+        }
+        require(atRiskStake > 0, "Staking: no at-risk stake");
 
         //if the address is under-staked, then take all the stake
         if (atRiskStake < amount) {

@@ -176,6 +176,24 @@ describe('AddressStakingV3.slashStake', () => {
         expect(await staking.slashed()).to.equal(remainingStake)
         expect(await staking.active()).to.equal(0n)
       })
+      it('should slash remaining active in full when pending is already withdrawable', async () => {
+        const [owner, staker, staked] = await ethers.getSigners()
+        const { staking, token } = await loadFixture(deployAddressStakingV3)
+        await mintAndApprove(token, staker, staking, amount)
+        await staking.connect(staker).addStake(staked, amount / 2n)
+        await staking.connect(staker).addStake(staked, amount / 2n)
+        await staking.connect(staker).removeStake(0)
+        const minWithDrawBlocks = await staking.minWithdrawalBlocks()
+        await advanceBlocks(minWithDrawBlocks + 1n)
+
+        const remainingStake = amount / 2n
+        await staking.connect(owner).slashStake(staked, remainingStake)
+
+        expect(await staking.active()).to.equal(0n)
+        expect(await staking.activeByAddressStaked(staked)).to.equal(0n)
+        expect(await staking.pending()).to.equal(remainingStake)
+        expect(await staking.slashed()).to.equal(remainingStake)
+      })
     })
     describe('with active and pending stake', () => {
       describe('when equal', () => {
