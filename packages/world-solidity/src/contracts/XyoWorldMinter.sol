@@ -548,7 +548,11 @@ contract XyoWorldMinter is Auction, IXyoWorldMinter {
         if (this._dutchAuctionActive(id)) {
             amount = this._dutchAuctionPrice(id);
         }
-        _geotokens.safeMint(winner, id);
+        // A winner that rejects onERC721Received must not be able to freeze
+        // the geotoken (and therefore the parent's locked XYO) after expiry.
+        try _geotokens.safeMint(winner, id) returns (bool) {} catch {
+            require(_geotokens.mint(winner, id), "Mint failed");
+        }
         _flowTokens(id, amount, feeReceiver);
         if (startChildren) {
             _makeChildrenAvailable(
