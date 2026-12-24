@@ -1,65 +1,106 @@
 import { expect } from 'chai'
 
 import {
-  addStakes, advanceBlocks, countStakeEventsById, deployAddressStakingV2, deployStakedXyoChainV2, getStakeEvents, xyo,
+  addStakes, advanceBlocks, deployAddressStakingV2, deployStakedXyoChainV2, expectCountersMatchStakes, expectStakeEventInvariant, getTxStakeEvents, xyo,
 } from '../helpers/index.js'
 import { ethers, loadFixture } from '../helpers/network.js'
 
-// Records how the deployed V2 contract accounts for displacing a stake that is already pending.
-// StakedXyoChainV3 changes this; see test/xyo-chain/AddressStakingV3/AddressStakingV3.displacement.test.ts
 const amounts1To10 = Array.from({ length: 10 }, (_, i) => xyo(i + 1))
 
-describe('AddressStakingV2 displacement of a pending stake (V2 behavior)', () => {
-  it('counts the pending stake out of the active total a second time', async () => {
-    const [_, producer, staker, newcomer] = await ethers.getSigners()
-    const { chain, token } = await loadFixture(deployStakedXyoChainV2)
-    await addStakes(chain, token, producer.address, amounts1To10.map(amount => ({ amount, staker })))
-    await chain.connect(staker).removeStake(0)
+describe('AddressStakingV2 displacement', () => {
+  describe('when the lowest stake is already pending', () => {
+    it('keeps the active total equal to the remaining positions', async () => {
+      const [_, producer, staker, newcomer] = await ethers.getSigners()
+      const { chain, token } = await loadFixture(deployStakedXyoChainV2)
+      await addStakes(chain, token, producer.address, amounts1To10.map(amount => ({ amount, staker })))
+      expect(await chain.activeByAddressStaked(producer)).to.equal(xyo(55))
 
-    await token.mint(newcomer, xyo(11))
-    await token.connect(newcomer).approve(chain, xyo(11))
-    await chain.connect(newcomer).addStake(producer, xyo(11))
+      await chain.connect(staker).removeStake(0)
+      const { removeBlock } = await chain.getStakeById(0)
+      expect(await chain.activeByAddressStaked(producer)).to.equal(xyo(54))
+      expect(await chain.pending()).to.equal(xyo(1))
 
-    // the positions held are 2 + 3 + ... + 10 + 11 = 65 XYO
-    expect(await chain.activeByStaker(staker) + await chain.activeByStaker(newcomer)).to.equal(xyo(65))
-    expect(await chain.activeByAddressStaked(producer)).to.equal(xyo(64))
-    expect(await chain.active()).to.equal(xyo(64))
-    // the displaced 1 XYO was paid out, but stays counted as pending
-    expect((await chain.getStakeById(0)).withdrawBlock).to.be.greaterThan(0n)
-    expect(await chain.pending()).to.equal(xyo(1))
-    expect(countStakeEventsById(await getStakeEvents(chain)).get(0n)?.removed).to.equal(2)
-  })
+      await token.mint(newcomer, xyo(11))
+      await token.connect(newcomer).approve(chain, xyo(11))
+      const stakerBalanceBefore = await token.balanceOf(staker)
+      const tx = await chain.connect(newcomer).addStake(producer, xyo(11))
 
-  it('reverts addStake when the displaced staker has no other active stake', async () => {
-    const [_, producer, newcomer, ...rest] = await ethers.getSigners()
-    const stakers = rest.slice(0, 10)
-    const { chain, token } = await loadFixture(deployStakedXyoChainV2)
-    await addStakes(chain, token, producer.address, amounts1To10.map((amount, i) => ({ amount, staker: stakers[i] })))
-    await chain.connect(stakers[0]).removeStake(0)
+      const events = await getTxStakeEvents(chain, tx)
+      expect(events.map(e => [e.name, e.id, e.amount])).to.deep.equal([
+        ['StakeWithdrawn', 0n, xyo(1)],
+        ['StakeAdded', 10n, xyo(11)],
+      ])
+      expect(await chain.activeByAddressStaked(producer)).to.equal(xyo(65))
+      expect(await chain.active()).to.equal(xyo(65))
+      expect(await chain.pending()).to.equal(0n)
+      expect(await chain.withdrawn()).to.equal(xyo(1))
+      expect(await chain.getStakeCountForAddress(producer)).to.equal(10)
 
-    await token.mint(newcomer, xyo(11))
-    await token.connect(newcomer).approve(chain, xyo(11))
-    await expect(chain.connect(newcomer).addStake(producer, xyo(11))).to.be.revertedWithPanic(0x11)
-  })
+      const displaced = await chain.getStakeById(0)
+      expect(displaced.removeBlock).to.equal(removeBlock)
+      expect(displaced.withdrawBlock).to.be.greaterThan(0n)
+      expect(await token.balanceOf(staker) - stakerBalanceBefore).to.equal(xyo(1))
 
-  it('leaves a later removeStake by the displaced staker unable to complete', async () => {
-    const [_, producer, otherProducer, newcomer, staker, ...rest] = await ethers.getSigners()
-    const fillers = rest.slice(0, 9)
-    const {
-      chain, token, minWithdrawalBlocks,
-    } = await loadFixture(deployStakedXyoChainV2)
-    await addStakes(chain, token, producer.address, [{ amount: xyo(1), staker }])
-    await addStakes(chain, token, otherProducer.address, [{ amount: xyo(5), staker }])
-    await addStakes(chain, token, producer.address, amounts1To10.slice(1).map((amount, i) => ({ amount, staker: fillers[i] })))
-    await chain.connect(staker).removeStake(0)
-    await token.mint(newcomer, xyo(11))
-    await token.connect(newcomer).approve(chain, xyo(11))
-    await chain.connect(newcomer).addStake(producer, xyo(11))
+      await expectCountersMatchStakes(chain, token, [producer.address], [staker.address, newcomer.address])
+      await expectStakeEventInvariant(chain)
+    })
 
-    await expect(chain.connect(staker).removeStake(1)).to.be.revertedWithPanic(0x11)
-    await advanceBlocks(minWithdrawalBlocks)
-    await expect(chain.connect(staker).withdrawStake(1)).to.be.revertedWith('Staking: not withdrawable')
-    expect(await chain.activeByStaker(staker)).to.equal(xyo(5))
+    it('does not revert when the displaced staker has no other active stake', async () => {
+      const [_, producer, newcomer, ...rest] = await ethers.getSigners()
+      const stakers = rest.slice(0, 10)
+      const { chain, token } = await loadFixture(deployStakedXyoChainV2)
+      await addStakes(chain, token, producer.address, amounts1To10.map((amount, i) => ({ amount, staker: stakers[i] })))
+      const [lowestStaker] = stakers
+
+      await chain.connect(lowestStaker).removeStake(0)
+      expect(await chain.activeByStaker(lowestStaker)).to.equal(0n)
+
+      await token.mint(newcomer, xyo(11))
+      await token.connect(newcomer).approve(chain, xyo(11))
+      const tx = chain.connect(newcomer).addStake(producer, xyo(11))
+      await expect(tx).to.emit(chain, 'StakeWithdrawn').withArgs(producer.address, lowestStaker.address, 0n, xyo(1))
+      await expect(tx).not.to.emit(chain, 'StakeRemoved')
+
+      expect(await token.balanceOf(lowestStaker)).to.equal(xyo(1))
+      expect(await chain.withdrawnByStaker(lowestStaker)).to.equal(xyo(1))
+      await expectCountersMatchStakes(chain, token, [producer.address], [...stakers, newcomer].map(s => s.address))
+      await expectStakeEventInvariant(chain)
+    })
+
+    it('lets the displaced staker remove and withdraw their stake on another address', async () => {
+      const [_, producer, otherProducer, newcomer, staker, ...rest] = await ethers.getSigners()
+      const fillers = rest.slice(0, 9)
+      const {
+        chain, token, minWithdrawalBlocks,
+      } = await loadFixture(deployStakedXyoChainV2)
+
+      await addStakes(chain, token, producer.address, [{ amount: xyo(1), staker }])
+      await addStakes(chain, token, otherProducer.address, [{ amount: xyo(5), staker }])
+      await addStakes(chain, token, producer.address, amounts1To10.slice(1).map((amount, i) => ({ amount, staker: fillers[i] })))
+
+      await chain.connect(staker).removeStake(0)
+      await token.mint(newcomer, xyo(11))
+      await token.connect(newcomer).approve(chain, xyo(11))
+      await chain.connect(newcomer).addStake(producer, xyo(11))
+      expect(await token.balanceOf(staker)).to.equal(xyo(1))
+
+      await chain.connect(staker).removeStake(1)
+      await advanceBlocks(minWithdrawalBlocks)
+      await chain.connect(staker).withdrawStake(1)
+
+      expect(await token.balanceOf(staker)).to.equal(xyo(6))
+      expect(await chain.activeByStaker(staker)).to.equal(0n)
+      expect(await chain.pendingByStaker(staker)).to.equal(0n)
+      expect(await chain.withdrawnByStaker(staker)).to.equal(xyo(6))
+      expect(await chain.activeByAddressStaked(otherProducer)).to.equal(0n)
+      await expectCountersMatchStakes(
+        chain,
+        token,
+        [producer.address, otherProducer.address],
+        [staker, newcomer, ...fillers].map(s => s.address),
+      )
+      await expectStakeEventInvariant(chain)
+    })
   })
 })
 

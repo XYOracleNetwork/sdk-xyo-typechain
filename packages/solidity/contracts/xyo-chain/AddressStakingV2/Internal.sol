@@ -150,9 +150,7 @@ abstract contract AddressStakingInternal is
                 //check if new stake is higher than the lowest stake
                 require(lowestStake.amount < amount, "Stake amount too low");
 
-                _removeStake(lowestId);
-                _withdrawStake(lowestId, 0);
-                _addressStakes[staked].remove(lowestId);
+                _displaceStake(lowestId);
             }
         }
 
@@ -170,10 +168,34 @@ abstract contract AddressStakingInternal is
         return true;
     }
 
+    /**
+     * Pushes a stake out of its staked address's slots to make room for a larger one,
+     * and returns it to its staker straight away.
+     * - an active stake is removed, then withdrawn (StakeRemoved, then StakeWithdrawn)
+     * - a pending stake (removed, still inside the withdrawal window) is only withdrawn
+     *   (StakeWithdrawn); its move from active to pending was already counted when it was removed
+     * Either way the stake leaves the slot set that slashing works on, so it is no longer at risk.
+     * Callers have already dropped withdrawable and withdrawn stakes from the set
+     * (see _removeWithdrawableStakes), so the stake here is either active or pending.
+     */
+    function _displaceStake(uint256 id) internal {
+        AddressStakingLibrary.Stake storage stake = _allStakes[id];
+        _addressStakes[stake.staked].remove(id);
+        if (stake.removeBlock == 0) {
+            _removeStake(id);
+        }
+        _withdrawStake(id, 0);
+    }
+
     function _removeStake(uint256 id) internal returns (bool) {
         AddressStakingLibrary.Stake storage stake = _allStakes[id];
 
         require(stake.id == id, "Staking: invalid id");
+        // a stake moves from active to pending at most once, whatever the caller
+        require(
+            AddressStakingLibrary._isStakeRemovable(stake),
+            "Staking: not removable"
+        );
 
         uint256 amount = stake.amount;
         address staked = stake.staked;
