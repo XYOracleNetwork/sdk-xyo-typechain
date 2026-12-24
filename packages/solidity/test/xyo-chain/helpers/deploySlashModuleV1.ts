@@ -16,9 +16,11 @@ export const deploySlashModuleV1 = async (
   quorumCount = 2,
   guardianSunsetBlocks = 1000,
 ) => {
+  // Keep the unbonding window longer than executionDelayBlocks so a
+  // pending stake is still at risk when a queued certificate executes.
   const {
     staking, token, maxStakersPerAddress,
-  } = await deployAddressStakingV2(3, 10)
+  } = await deployAddressStakingV2(20, 10)
   const [owner, guardian] = await ethers.getSigners()
   const minValidatorStake = ethers.parseUnits('100', 18)
   const minQuorumStake = ethers.parseUnits('500', 18)
