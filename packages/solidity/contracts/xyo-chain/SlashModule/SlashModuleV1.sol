@@ -132,10 +132,9 @@ contract SlashModuleV1 is EIP712 {
      *      slash with only the minimum number of lightly staked addresses. If the remaining
      *      active stake falls below this floor, certification pauses until it recovers.
      *
-     *      The amount ceiling is measured against active stake only, because stake that is
-     *      removed but not yet withdrawn has no external per-address view. That under-counts an
-     *      accused who is part-way out, which is the safe direction: the staking contract clamps
-     *      any amount to what is really at risk, and the quorum attests the adjudicated figure.
+     *      The amount ceiling is active plus in-window pending on the accused. Pending is still
+     *      at risk until minWithdrawalBlocks pass; measuring active only let an accused unbond
+     *      before submit and drive the ceiling to zero so no certificate could be queued.
      * @param cert The certified slash.
      * @param signatures Validator signatures over the certificate, ordered by signer address.
      * @return certId Id assigned to the queued certificate.
@@ -151,8 +150,10 @@ contract SlashModuleV1 is EIP712 {
 
         uint16 fraction = slashFractionBps[cert.offenseCode];
         require(fraction > 0, "SlashModule: unknown offense code");
-        uint256 accusedStake = staking.activeByAddressStaked(cert.accused);
-        uint256 ceiling = (accusedStake * fraction) / 10000;
+        uint256 accusedActive = staking.activeByAddressStaked(cert.accused);
+        uint256 accusedAtRisk = accusedActive +
+            staking.pendingByAddressStaked(cert.accused);
+        uint256 ceiling = (accusedAtRisk * fraction) / 10000;
         require(cert.amount <= ceiling, "SlashModule: amount over ceiling");
 
         bytes32 digest = _hashTypedDataV4(
@@ -185,7 +186,7 @@ contract SlashModuleV1 is EIP712 {
             previous = signer;
         }
         require(signedStake >= minQuorumStake, "SlashModule: signing stake below floor");
-        uint256 otherStake = staking.active() - accusedStake;
+        uint256 otherStake = staking.active() - accusedActive;
         require(signedStake > otherStake / 2, "SlashModule: need majority of non-accused stake");
 
         certId = _nextCertificateId++;

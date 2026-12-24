@@ -145,6 +145,29 @@ describe('SlashModuleV1', () => {
         .to.be.revertedWith('SlashModule: amount over ceiling')
     })
 
+    it('queues a slash against in-window pending after the accused unbonds', async () => {
+      const fixture = await loadFixture(deploySlashModuleV1)
+      const [accused, v1, v2, reporter] = (await ethers.getSigners()).slice(2)
+      const stake = ethers.parseUnits('1000', 18)
+
+      await stakeOn(fixture, accused, accused.address, stake)
+      await stakeOn(fixture, v1, v1.address, stake)
+      await stakeOn(fixture, v2, v2.address, stake)
+
+      const accusedPosition = await fixture.staking.getStake(accused.address, 0)
+      await fixture.staking.connect(accused).removeStake(accusedPosition.id)
+      expect(await fixture.staking.activeByAddressStaked(accused.address)).to.equal(0n)
+      expect(await fixture.staking.pendingByAddressStaked(accused.address)).to.equal(stake)
+
+      // equivocation is 15% of at-risk (here, pending only)
+      const amount = (stake * 1500n) / 10000n
+      const cert = certificateFor(accused.address, reporter.address, amount)
+      const signatures = await signCertificate(fixture.slashModule, cert, [v1, v2])
+
+      await expect(fixture.slashModule.submitCertificate(cert, signatures))
+        .to.emit(fixture.slashModule, 'CertificateSubmitted')
+    })
+
     it('refuses a count-only quorum below the signing floor even when no other validators remain', async () => {
       const fixture = await loadFixture(deploySlashModuleV1)
       const [accused, v1, v2, reporter] = (await ethers.getSigners()).slice(2)
@@ -247,6 +270,29 @@ describe('SlashModuleV1', () => {
       const after = await staking.activeByAddressStaked(accused.address)
       expect(after).to.be.lessThan(before)
       expect(before - after).to.be.closeTo(amount, amount / 100n)
+    })
+
+    it('burns in-window pending that was unbonded before submit', async () => {
+      const fixture = await loadFixture(deploySlashModuleV1)
+      const [accused, v1, v2, reporter] = (await ethers.getSigners()).slice(2)
+      const stake = ethers.parseUnits('1000', 18)
+
+      await stakeOn(fixture, accused, accused.address, stake)
+      await stakeOn(fixture, v1, v1.address, stake)
+      await stakeOn(fixture, v2, v2.address, stake)
+
+      const accusedPosition = await fixture.staking.getStake(accused.address, 0)
+      await fixture.staking.connect(accused).removeStake(accusedPosition.id)
+
+      const amount = (stake * 1500n) / 10000n
+      const cert = certificateFor(accused.address, reporter.address, amount)
+      const signatures = await signCertificate(fixture.slashModule, cert, [v1, v2])
+      await fixture.slashModule.submitCertificate(cert, signatures)
+
+      await advanceBlocks(fixture.executionDelayBlocks)
+      await expect(fixture.slashModule.execute(0)).to.emit(fixture.slashModule, 'CertificateExecuted')
+
+      expect(await fixture.staking.pendingByAddressStaked(accused.address)).to.equal(stake - amount)
     })
 
     it('can be executed by anyone, not only the submitter', async () => {
