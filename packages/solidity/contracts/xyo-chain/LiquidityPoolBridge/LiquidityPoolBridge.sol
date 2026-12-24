@@ -151,7 +151,7 @@ contract LiquidityPoolBridge is
         uint256 amount,
         uint256 nonce
     ) external whenNotRetired whenNotPaused onlyOwner {
-        if (destAddress == address(0)) {
+        if (srcAddress == address(0) || destAddress == address(0)) {
             revert BridgeAddressZero();
         }
         if (amount == 0) {
@@ -160,8 +160,11 @@ contract LiquidityPoolBridge is
         if (amount > maxBridgeAmount) {
             revert BridgeAmountExceedsMax(amount, maxBridgeAmount);
         }
-        // Check if nonce already exists
-        if (bridgesFromRemote[nonce].srcAddress != address(0)) {
+        // destAddress is always non-zero for a recorded fulfillment, so it is
+        // the existence flag. srcAddress must not be, because a remote source
+        // of address(0) would leave the old srcAddress check treating the
+        // nonce as unused and allow the same inbound bridge to pay twice.
+        if (bridgesFromRemote[nonce].destAddress != address(0)) {
             revert BridgesFromRemoteAlreadyExists(nonce);
         }
 

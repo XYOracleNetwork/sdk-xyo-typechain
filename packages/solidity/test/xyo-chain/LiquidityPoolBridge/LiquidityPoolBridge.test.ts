@@ -346,6 +346,19 @@ describe('LiquidityPoolBridge', () => {
           bridge.bridgeFromRemote(owner.address, user.address, amount, nonce),
         ).to.be.revertedWithCustomError(bridge, 'BridgesFromRemoteAlreadyExists')
       })
+      it('should revert if source address is zero', async () => {
+        const { token } = await loadFixture(deployTestERC20)
+        const tokenAddress = await token.getAddress()
+        const fixture = () => deployLiquidityPoolBridge(tokenAddress, hotWallet.address)
+        const { bridge } = await loadFixture(fixture)
+        await fundHotWallet(token, owner, hotWallet, amount)
+        await approveHotWallet(token, hotWallet, await bridge.getAddress(), amount)
+        const nonce = ethers.sha256(ethers.randomBytes(32))
+
+        await expect(
+          bridge.bridgeFromRemote(ZeroAddress, user.address, amount, nonce),
+        ).to.be.revertedWithCustomError(bridge, 'BridgeAddressZero')
+      })
       it('should only increment bridge ID after successful bridge', async () => {
       // Arrange
         const { token } = await loadFixture(deployTestERC20)
