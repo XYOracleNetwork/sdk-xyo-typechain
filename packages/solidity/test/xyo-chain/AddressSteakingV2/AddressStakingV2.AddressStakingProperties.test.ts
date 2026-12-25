@@ -1,7 +1,7 @@
 import { expect } from 'chai'
 
 import {
-  advanceBlocks, deployAddressStakingV2, mintAndApprove,
+  advanceBlocks, deployAddressStakingV2, mintAndApprove, NETWORK_STAKING_ADDRESS,
 } from '../helpers/index.js'
 import { ethers, loadFixture } from '../helpers/network.js'
 
@@ -294,6 +294,13 @@ describe('AddressStakingV2.AddressStakingProperties', () => {
       const withdrawnForStaker = await staking.withdrawnByStaker(staker)
 
       expect(withdrawnForStaker).to.equal(amount)
+    })
+  })
+
+  describe('unlimitedStakerAddress', () => {
+    it('should be the network staking address', async () => {
+      const { staking } = await loadFixture(deployAddressStakingV2)
+      expect(await staking.unlimitedStakerAddress()).to.equal(NETWORK_STAKING_ADDRESS)
     })
   })
 })

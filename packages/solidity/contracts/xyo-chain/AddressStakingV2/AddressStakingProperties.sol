@@ -25,6 +25,10 @@ abstract contract AddressStakingProperties is
         return __minWithdrawalBlocks;
     }
 
+    function unlimitedStakerAddress() external view returns (address) {
+        return _unlimitedStakerAddress;
+    }
+
     function activeByAddressStaked(
         address staked
     ) external view returns (uint256) {

@@ -52,6 +52,10 @@ contract SlashModuleV1 is EIP712 {
 
     /// @notice The staking contract this module slashes against.
     IAddressStaking public immutable staking;
+    /// @notice Network/unlimited staking address. Certificates cannot accuse it.
+    /// @dev Passed in at construction so this module can be armed against an already-deployed
+    ///      staking contract that has no `unlimitedStakerAddress` view.
+    address public immutable unslashable;
     /// @notice Address allowed to cancel a pending certificate, until the sunset block.
     address public immutable guardian;
     /// @notice Block after which the guardian can no longer cancel anything.
@@ -84,6 +88,7 @@ contract SlashModuleV1 is EIP712 {
 
     /**
      * @param staking_ Staking contract this module will own and slash against.
+     * @param unslashable_ Network staking address that must never be accused.
      * @param guardian_ Address allowed to cancel pending certificates.
      * @param guardianSunsetBlock_ Block after which cancellation stops working, forever.
      * @param executionDelayBlocks_ Blocks between submission and execution.
@@ -95,6 +100,7 @@ contract SlashModuleV1 is EIP712 {
      */
     constructor(
         IAddressStaking staking_,
+        address unslashable_,
         address guardian_,
         uint256 guardianSunsetBlock_,
         uint256 executionDelayBlocks_,
@@ -105,9 +111,11 @@ contract SlashModuleV1 is EIP712 {
         uint16[] memory fractionsBps_
     ) EIP712("XL1SlashModule", "1") {
         require(address(staking_) != address(0), "SlashModule: staking required");
+        require(unslashable_ != address(0), "SlashModule: unslashable required");
         require(quorumCount_ > 0, "SlashModule: quorum required");
         require(offenseCodes_.length == fractionsBps_.length, "SlashModule: fraction length mismatch");
         staking = staking_;
+        unslashable = unslashable_;
         guardian = guardian_;
         guardianSunsetBlock = guardianSunsetBlock_;
         executionDelayBlocks = executionDelayBlocks_;
@@ -145,6 +153,7 @@ contract SlashModuleV1 is EIP712 {
         bytes[] calldata signatures
     ) external returns (uint256 certId) {
         require(cert.accused != address(0), "SlashModule: accused required");
+        require(cert.accused != unslashable, "SlashModule: unslashable address");
         require(cert.amount > 0, "SlashModule: amount required");
         require(!adjudicationSubmitted[cert.adjudicationHash], "SlashModule: adjudication already submitted");
         require(signatures.length >= quorumCount, "SlashModule: quorum not met");
