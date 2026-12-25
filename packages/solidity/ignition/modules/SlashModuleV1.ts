@@ -10,6 +10,7 @@ import { buildModule, type IgnitionModuleBuilder } from '@nomicfoundation/igniti
  */
 export const SlashModuleV1Module = buildModule('SlashModuleV1', (m: IgnitionModuleBuilder) => {
   const stakingAddress = m.getParameter('stakingAddress')
+  const unslashable = m.getParameter('unslashable')
   const guardian = m.getParameter('guardian')
   const guardianSunsetBlock = m.getParameter('guardianSunsetBlock')
   const executionDelayBlocks = m.getParameter('executionDelayBlocks')
@@ -22,6 +23,7 @@ export const SlashModuleV1Module = buildModule('SlashModuleV1', (m: IgnitionModu
 
   const slashModule = m.contract('SlashModuleV1', [
     stakingAddress,
+    unslashable,
     guardian,
     guardianSunsetBlock,
     executionDelayBlocks,

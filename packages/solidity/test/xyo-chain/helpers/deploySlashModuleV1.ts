@@ -1,4 +1,5 @@
 import { deployAddressStakingV2 } from './deployAddressStakingV2.js'
+import { NETWORK_STAKING_ADDRESS } from './networkStaking.js'
 import { ethers } from './network.js'
 
 /** Offense codes, indexed from one in the catalog's order. */
@@ -27,6 +28,7 @@ export const deploySlashModuleV1 = async (
   const Module = await ethers.getContractFactory('SlashModuleV1')
   const slashModule = await Module.deploy(
     await staking.getAddress(),
+    NETWORK_STAKING_ADDRESS,
     guardian.address,
     sunsetBlock,
     executionDelayBlocks,
@@ -51,6 +53,7 @@ export const deploySlashModuleV1 = async (
     staking,
     sunsetBlock,
     token,
+    unslashable: NETWORK_STAKING_ADDRESS,
   }
 }
 

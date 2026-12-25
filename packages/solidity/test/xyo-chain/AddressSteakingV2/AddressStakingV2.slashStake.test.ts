@@ -1,7 +1,7 @@
 import { expect } from 'chai'
 
 import {
-  advanceBlocks, deployAddressStakingV2, mintAndApprove,
+  advanceBlocks, deployAddressStakingV2, mintAndApprove, NETWORK_STAKING_ADDRESS,
 } from '../helpers/index.js'
 import { ethers, loadFixture } from '../helpers/network.js'
 
@@ -225,6 +225,19 @@ describe('AddressStakingV2.slashStake', () => {
         })
       })
     })
+  })
+  it('should revert when slashing the unlimited network staking address', async () => {
+    const [owner, staker] = await ethers.getSigners()
+    const { staking, token } = await loadFixture(deployAddressStakingV2)
+
+    await mintAndApprove(token, staker, staking, amount)
+    await staking.connect(staker).addStake(NETWORK_STAKING_ADDRESS, amount)
+
+    await expect(
+      staking.connect(owner).slashStake(NETWORK_STAKING_ADDRESS, amount / 2n),
+    ).to.be.revertedWith('Staking: unslashable address')
+    expect(await staking.activeByAddressStaked(NETWORK_STAKING_ADDRESS)).to.equal(amount)
+    expect(await staking.slashed()).to.equal(0n)
   })
   it('when called by non-owner should revert', async () => {
     const [_owner, staker, staked, other] = await ethers.getSigners()
