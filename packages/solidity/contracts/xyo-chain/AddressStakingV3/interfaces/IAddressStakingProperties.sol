@@ -5,6 +5,9 @@ interface IAddressStakingProperties {
     // ============ Static ============
     function minWithdrawalBlocks() external view returns (uint256);
 
+    /// @notice Address that can take unlimited nominators and cannot be slashed.
+    function unlimitedStakerAddress() external view returns (address);
+
     // ============ Volatile [Overall] ============
     function active() external view returns (uint256);
 

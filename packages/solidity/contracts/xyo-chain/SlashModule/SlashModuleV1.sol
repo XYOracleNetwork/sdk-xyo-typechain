@@ -52,6 +52,10 @@ contract SlashModuleV1 is EIP712 {
 
     /// @notice The staking contract this module slashes against.
     IAddressStaking public immutable staking;
+    /// @notice Network/unlimited staking address. Certificates cannot accuse it.
+    /// @dev Passed in at construction so this module can be armed against an already-deployed
+    ///      staking contract that has no `unlimitedStakerAddress` view.
+    address public immutable unslashable;
     /// @notice Address allowed to cancel a pending certificate, until the sunset block.
     address public immutable guardian;
     /// @notice Block after which the guardian can no longer cancel anything.
@@ -84,6 +88,7 @@ contract SlashModuleV1 is EIP712 {
 
     /**
      * @param staking_ Staking contract this module will own and slash against.
+     * @param unslashable_ Network staking address that must never be accused.
      * @param guardian_ Address allowed to cancel pending certificates.
      * @param guardianSunsetBlock_ Block after which cancellation stops working, forever.
      * @param executionDelayBlocks_ Blocks between submission and execution.
@@ -95,6 +100,7 @@ contract SlashModuleV1 is EIP712 {
      */
     constructor(
         IAddressStaking staking_,
+        address unslashable_,
         address guardian_,
         uint256 guardianSunsetBlock_,
         uint256 executionDelayBlocks_,
@@ -105,9 +111,11 @@ contract SlashModuleV1 is EIP712 {
         uint16[] memory fractionsBps_
     ) EIP712("XL1SlashModule", "1") {
         require(address(staking_) != address(0), "SlashModule: staking required");
+        require(unslashable_ != address(0), "SlashModule: unslashable required");
         require(quorumCount_ > 0, "SlashModule: quorum required");
         require(offenseCodes_.length == fractionsBps_.length, "SlashModule: fraction length mismatch");
         staking = staking_;
+        unslashable = unslashable_;
         guardian = guardian_;
         guardianSunsetBlock = guardianSunsetBlock_;
         executionDelayBlocks = executionDelayBlocks_;
@@ -127,10 +135,11 @@ contract SlashModuleV1 is EIP712 {
      *      makes "distinct signers" checkable in one pass without storing anything, so a caller
      *      cannot reach quorum by repeating one signature.
      *
-     *      The accused cannot sign, so exclude its stake from the majority denominator too.
-     *      A fixed signing weight floor prevents a small residual electorate from certifying a
-     *      slash with only the minimum number of lightly staked addresses. If the remaining
-     *      active stake falls below this floor, certification pauses until it recovers.
+     *      Neither the accused nor the unslashable network staking address can sign, so exclude
+     *      both from the majority denominator. A fixed signing weight floor prevents a small
+     *      residual electorate from certifying a slash with only the minimum number of lightly
+     *      staked addresses. If the remaining active stake falls below this floor, certification
+     *      pauses until it recovers.
      *
      *      The amount ceiling is measured against active stake only, because stake that is
      *      removed but not yet withdrawn has no external per-address view. That under-counts an
@@ -145,6 +154,7 @@ contract SlashModuleV1 is EIP712 {
         bytes[] calldata signatures
     ) external returns (uint256 certId) {
         require(cert.accused != address(0), "SlashModule: accused required");
+        require(cert.accused != unslashable, "SlashModule: unslashable address");
         require(cert.amount > 0, "SlashModule: amount required");
         require(!adjudicationSubmitted[cert.adjudicationHash], "SlashModule: adjudication already submitted");
         require(signatures.length >= quorumCount, "SlashModule: quorum not met");
@@ -176,6 +186,7 @@ contract SlashModuleV1 is EIP712 {
             address signer = ECDSA.recover(digest, signatures[i]);
             require(signer > previous, "SlashModule: signatures unordered or repeated");
             require(signer != cert.accused, "SlashModule: accused cannot sign");
+            require(signer != unslashable, "SlashModule: unslashable cannot sign");
             uint256 signerStake = staking.activeByAddressStaked(signer);
             require(
                 signerStake >= minValidatorStake,
@@ -185,7 +196,8 @@ contract SlashModuleV1 is EIP712 {
             previous = signer;
         }
         require(signedStake >= minQuorumStake, "SlashModule: signing stake below floor");
-        uint256 otherStake = staking.active() - accusedStake;
+        uint256 unslashableStake = staking.activeByAddressStaked(unslashable);
+        uint256 otherStake = staking.active() - accusedStake - unslashableStake;
         require(signedStake > otherStake / 2, "SlashModule: need majority of non-accused stake");
 
         certId = _nextCertificateId++;

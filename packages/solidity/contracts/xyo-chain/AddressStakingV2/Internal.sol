@@ -260,6 +260,10 @@ abstract contract AddressStakingInternal is
         uint256 amount,
         uint256 minWithdrawalBlocks
     ) internal returns (uint256) {
+        require(
+            stakedAddress != _unlimitedStakerAddress,
+            "Staking: unslashable address"
+        );
         //remove non-at-risk stakes - we do this to prevent a withdrawable stake from being kept over an at-risk stake
         _removeWithdrawableStakes(
             _addressStakes[stakedAddress],

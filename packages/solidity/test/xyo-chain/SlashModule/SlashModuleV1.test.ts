@@ -4,6 +4,7 @@ import {
   advanceBlocks,
   deploySlashModuleV1,
   mintAndApprove,
+  NETWORK_STAKING_ADDRESS,
   OFFENSE_EQUIVOCATION,
   OFFENSE_INVALID_BLOCK,
   signCertificate,
@@ -40,6 +41,11 @@ describe('SlashModuleV1', () => {
     it('owns the staking contract so it alone can slash', async () => {
       const { slashModule, staking } = await loadFixture(deploySlashModuleV1)
       expect(await staking.owner()).to.equal(await slashModule.getAddress())
+    })
+
+    it('records the unslashable network staking address', async () => {
+      const { slashModule } = await loadFixture(deploySlashModuleV1)
+      expect(await slashModule.unslashable()).to.equal(NETWORK_STAKING_ADDRESS)
     })
 
     it('records the configured slash fractions', async () => {
@@ -160,6 +166,81 @@ describe('SlashModuleV1', () => {
 
       await expect(fixture.slashModule.submitCertificate(cert, signatures))
         .to.be.revertedWith('SlashModule: signing stake below floor')
+    })
+
+    it('refuses a certificate accusing the unslashable network staking address', async () => {
+      const fixture = await loadFixture(deploySlashModuleV1)
+      const [v1, v2, reporter] = (await ethers.getSigners()).slice(2)
+      const floor = fixture.minQuorumStake
+      const whale = floor * 3n
+
+      await stakeOn(fixture, v1, NETWORK_STAKING_ADDRESS, whale)
+      await stakeOn(fixture, v1, v1.address, floor / 2n)
+      await stakeOn(fixture, v2, v2.address, floor / 2n)
+
+      const cert = certificateFor(NETWORK_STAKING_ADDRESS, reporter.address, whale / 100n)
+      const signatures = await signCertificate(fixture.slashModule, cert, [v1, v2])
+
+      await expect(fixture.slashModule.submitCertificate(cert, signatures))
+        .to.be.revertedWith('SlashModule: unslashable address')
+    })
+
+    it('allows honest validators to slash an equivocator when unslashable holds >50% of total active stake', async () => {
+      const fixture = await loadFixture(deploySlashModuleV1)
+      const [accused, v1, v2, reporter, other] = (await ethers.getSigners()).slice(2)
+      const unslashableStake = ethers.parseUnits('7500', 18)
+      const accusedStake = ethers.parseUnits('1000', 18)
+      const v1Stake = ethers.parseUnits('1000', 18)
+      const v2Stake = ethers.parseUnits('500', 18)
+
+      // Unslashable holds 75% of total active stake (7500 / 10000).
+      await stakeOn(fixture, v1, NETWORK_STAKING_ADDRESS, unslashableStake)
+      await stakeOn(fixture, accused, accused.address, accusedStake)
+      await stakeOn(fixture, v1, v1.address, v1Stake)
+      await stakeOn(fixture, v2, v2.address, v2Stake)
+
+      const cert = certificateFor(accused.address, reporter.address, accusedStake / 100n)
+      const signatures = await signCertificate(fixture.slashModule, cert, [v1, v2])
+
+      await expect(fixture.slashModule.submitCertificate(cert, signatures))
+        .to.emit(fixture.slashModule, 'CertificateSubmitted')
+
+      // Majority of remaining non-accused, non-unslashable stake is still enforced.
+      await stakeOn(fixture, other, other.address, ethers.parseUnits('2000', 18))
+      const secondCert = { ...cert, adjudicationHash: ethers.id('adjudication-2') }
+      const secondSignatures = await signCertificate(fixture.slashModule, secondCert, [v1, v2])
+      await expect(fixture.slashModule.submitCertificate(secondCert, secondSignatures))
+        .to.be.revertedWith('SlashModule: need majority of non-accused stake')
+    })
+
+    it('refuses a signature from the unslashable address', async () => {
+      const fixture = await loadFixture(deploySlashModuleV1)
+      const [accused, v1, unslashableSigner, reporter] = (await ethers.getSigners()).slice(2)
+      const Module = await ethers.getContractFactory('SlashModuleV1')
+      const customModule = await Module.deploy(
+        await fixture.staking.getAddress(),
+        unslashableSigner.address,
+        fixture.guardian.address,
+        fixture.sunsetBlock,
+        fixture.executionDelayBlocks,
+        fixture.quorumCount,
+        fixture.minValidatorStake,
+        fixture.minQuorumStake,
+        [OFFENSE_EQUIVOCATION, OFFENSE_INVALID_BLOCK],
+        [1500, 500],
+      )
+      await customModule.waitForDeployment()
+
+      const stake = ethers.parseUnits('1000', 18)
+      await stakeOn(fixture, accused, accused.address, stake)
+      await stakeOn(fixture, v1, v1.address, stake)
+      await stakeOn(fixture, unslashableSigner, unslashableSigner.address, stake)
+
+      const cert = certificateFor(accused.address, reporter.address, stake / 100n)
+      const signatures = await signCertificate(customModule, cert, [v1, unslashableSigner])
+
+      await expect(customModule.submitCertificate(cert, signatures))
+        .to.be.revertedWith('SlashModule: unslashable cannot sign')
     })
 
     it('allows a majority-stake accused to be slashed when the other signers meet the floor', async () => {
