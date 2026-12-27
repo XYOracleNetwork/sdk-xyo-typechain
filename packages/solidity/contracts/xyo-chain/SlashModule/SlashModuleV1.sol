@@ -135,10 +135,11 @@ contract SlashModuleV1 is EIP712 {
      *      makes "distinct signers" checkable in one pass without storing anything, so a caller
      *      cannot reach quorum by repeating one signature.
      *
-     *      The accused cannot sign, so exclude its stake from the majority denominator too.
-     *      A fixed signing weight floor prevents a small residual electorate from certifying a
-     *      slash with only the minimum number of lightly staked addresses. If the remaining
-     *      active stake falls below this floor, certification pauses until it recovers.
+     *      Neither the accused nor the unslashable network staking address can sign, so exclude
+     *      both from the majority denominator. A fixed signing weight floor prevents a small
+     *      residual electorate from certifying a slash with only the minimum number of lightly
+     *      staked addresses. If the remaining active stake falls below this floor, certification
+     *      pauses until it recovers.
      *
      *      The amount ceiling is measured against active stake only, because stake that is
      *      removed but not yet withdrawn has no external per-address view. That under-counts an
@@ -185,6 +186,7 @@ contract SlashModuleV1 is EIP712 {
             address signer = ECDSA.recover(digest, signatures[i]);
             require(signer > previous, "SlashModule: signatures unordered or repeated");
             require(signer != cert.accused, "SlashModule: accused cannot sign");
+            require(signer != unslashable, "SlashModule: unslashable cannot sign");
             uint256 signerStake = staking.activeByAddressStaked(signer);
             require(
                 signerStake >= minValidatorStake,
@@ -194,7 +196,8 @@ contract SlashModuleV1 is EIP712 {
             previous = signer;
         }
         require(signedStake >= minQuorumStake, "SlashModule: signing stake below floor");
-        uint256 otherStake = staking.active() - accusedStake;
+        uint256 unslashableStake = staking.activeByAddressStaked(unslashable);
+        uint256 otherStake = staking.active() - accusedStake - unslashableStake;
         require(signedStake > otherStake / 2, "SlashModule: need majority of non-accused stake");
 
         certId = _nextCertificateId++;
