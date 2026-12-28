@@ -177,6 +177,35 @@ describe('AddressStakingV2.AddressStakingProperties', () => {
     })
   })
 
+  describe('pendingByAddressStaked', () => {
+    it('should reflect the amount after removal', async () => {
+      const [_, staker, staked1, staked2] = await ethers.getSigners()
+      const { staking, token } = await loadFixture(deployAddressStakingV2)
+
+      await mintAndApprove(token, staker, staking, amount)
+      await staking.connect(staker).addStake(staked1, amount / 2n)
+      await staking.connect(staker).addStake(staked2, amount / 2n)
+      await staking.connect(staker).removeStake(0)
+
+      expect(await staking.pendingByAddressStaked(staked1)).to.equal(amount / 2n)
+      expect(await staking.pendingByAddressStaked(staked2)).to.equal(0n)
+    })
+    it('should be 0 after withdraw', async () => {
+      const [_, staker, staked1] = await ethers.getSigners()
+      const {
+        staking, token, minWithdrawalBlocks,
+      } = await loadFixture(deployAddressStakingV2)
+
+      await mintAndApprove(token, staker, staking, amount)
+      await staking.connect(staker).addStake(staked1, amount)
+      await staking.connect(staker).removeStake(0)
+      await advanceBlocks(minWithdrawalBlocks)
+      await staking.connect(staker).withdrawStake(0)
+
+      expect(await staking.pendingByAddressStaked(staked1)).to.equal(0n)
+    })
+  })
+
   describe('minWithdrawalBlocks', () => {
     it('should return correct minWithdrawalBlocks', async () => {
       const { staking, minWithdrawalBlocks } = await loadFixture(deployAddressStakingV2)
