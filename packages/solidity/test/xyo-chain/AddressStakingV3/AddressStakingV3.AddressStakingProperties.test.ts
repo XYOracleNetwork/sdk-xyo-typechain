@@ -177,6 +177,48 @@ describe('AddressStakingV3.AddressStakingProperties', () => {
     })
   })
 
+  describe('atRiskPendingByAddressStaked', () => {
+    it('should reflect in-window pending amount after removal', async () => {
+      const [_, staker, staked1, staked2] = await ethers.getSigners()
+      const { staking, token } = await loadFixture(deployAddressStakingV3)
+
+      await mintAndApprove(token, staker, staking, amount)
+      await staking.connect(staker).addStake(staked1, amount / 2n)
+      await staking.connect(staker).addStake(staked2, amount / 2n)
+      await staking.connect(staker).removeStake(0)
+
+      expect(await staking.atRiskPendingByAddressStaked(staked1)).to.equal(amount / 2n)
+      expect(await staking.atRiskPendingByAddressStaked(staked2)).to.equal(0n)
+    })
+    it('should drop to 0 once pending stake becomes withdrawable even before withdraw', async () => {
+      const [_, staker, staked1] = await ethers.getSigners()
+      const {
+        staking, token, minWithdrawalBlocks,
+      } = await loadFixture(deployAddressStakingV3)
+
+      await mintAndApprove(token, staker, staking, amount)
+      await staking.connect(staker).addStake(staked1, amount)
+      await staking.connect(staker).removeStake(0)
+      expect(await staking.atRiskPendingByAddressStaked(staked1)).to.equal(amount)
+
+      await advanceBlocks(minWithdrawalBlocks)
+      expect(await staking.atRiskPendingByAddressStaked(staked1)).to.equal(0n)
+
+      await staking.connect(staker).withdrawStake(0)
+      expect(await staking.atRiskPendingByAddressStaked(staked1)).to.equal(0n)
+    })
+    it('should always return 0 for the unslashable network staking address', async () => {
+      const [_, staker] = await ethers.getSigners()
+      const { staking, token } = await loadFixture(deployAddressStakingV3)
+
+      await mintAndApprove(token, staker, staking, amount)
+      await staking.connect(staker).addStake(NETWORK_STAKING_ADDRESS, amount)
+      await staking.connect(staker).removeStake(0)
+
+      expect(await staking.atRiskPendingByAddressStaked(NETWORK_STAKING_ADDRESS)).to.equal(0n)
+    })
+  })
+
   describe('minWithdrawalBlocks', () => {
     it('should return correct minWithdrawalBlocks', async () => {
       const { staking, minWithdrawalBlocks } = await loadFixture(deployAddressStakingV3)

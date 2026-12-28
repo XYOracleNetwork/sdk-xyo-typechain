@@ -35,6 +35,12 @@ abstract contract AddressStakingProperties is
         return _activeAmountByAddressStaked[staked];
     }
 
+    function atRiskPendingByAddressStaked(
+        address staked
+    ) external view returns (uint256) {
+        return _atRiskPendingByAddressStaked(staked, __minWithdrawalBlocks);
+    }
+
     function activeByStaker(address staker) external view returns (uint256) {
         return AddressStakingLibrary._calcActiveStake(_getStakerStakes(staker));
     }

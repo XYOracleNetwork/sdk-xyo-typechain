@@ -385,4 +385,29 @@ abstract contract AddressStakingInternal is
     ) internal view returns (uint256) {
         return _allStakes[_addressStakes[account].at(slot)].amount;
     }
+
+    function _atRiskPendingByAddressStaked(
+        address stakedAddress,
+        uint256 minWithdrawalBlocks
+    ) internal view returns (uint256) {
+        if (stakedAddress == _unlimitedStakerAddress) {
+            return 0;
+        }
+        uint256[] memory stakeIds = _addressStakes[stakedAddress].values();
+        uint256 total = 0;
+        for (uint256 i = 0; i < stakeIds.length; i++) {
+            AddressStakingLibrary.Stake storage stake = _allStakes[stakeIds[i]];
+            if (
+                stake.removeBlock != 0 &&
+                stake.withdrawBlock == 0 &&
+                !AddressStakingLibrary._isStakeWithdrawable(
+                    stake,
+                    minWithdrawalBlocks
+                )
+            ) {
+                total += stake.amount;
+            }
+        }
+        return total;
+    }
 }

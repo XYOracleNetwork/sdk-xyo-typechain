@@ -30,4 +30,9 @@ interface IAddressStakingProperties {
     function activeByAddressStaked(
         address staked
     ) external view returns (uint256);
+
+    /// @notice Pending stake for `staked` still inside the withdrawal delay (at risk of slashing).
+    function atRiskPendingByAddressStaked(
+        address staked
+    ) external view returns (uint256);
 }

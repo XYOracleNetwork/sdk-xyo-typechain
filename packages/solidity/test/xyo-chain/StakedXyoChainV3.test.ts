@@ -53,6 +53,7 @@ describe('StakedXyoChainV3', () => {
   // indexers and clients built against StakedXyoChainV2 can read StakedXyoChainV3 unchanged;
   // V3 may only add backwards-compatible view methods while V2's deployed ABI stays frozen.
   const v3OnlyAbiEntries = [
+    'function atRiskPendingByAddressStaked(address staked) view returns (uint256)',
     'function unlimitedStakerAddress() view returns (address)',
   ]
 
