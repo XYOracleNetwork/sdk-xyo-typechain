@@ -1,12 +1,14 @@
 import { deployAddressStakingV2 } from './deployAddressStakingV2.js'
+import { deployAddressStakingV3 } from './deployAddressStakingV3.js'
 import { ethers } from './network.js'
+import { NETWORK_STAKING_ADDRESS } from './networkStaking.js'
 
 /** Offense codes, indexed from one in the catalog's order. */
 export const OFFENSE_EQUIVOCATION = 1
 export const OFFENSE_INVALID_BLOCK = 2
 
 /**
- * Deploys a slash module owning a fresh staking contract.
+ * Deploys a slash module owning a fresh AddressStakingV3 contract.
  *
  * Ownership is transferred here because `slashStake` is owner-only: without it the module could
  * queue certificates but never execute one.
@@ -19,8 +21,8 @@ export const deploySlashModuleV1 = async (
   // Keep the unbonding window longer than executionDelayBlocks so a
   // pending stake is still at risk when a queued certificate executes.
   const {
-    staking, token, maxStakersPerAddress,
-  } = await deployAddressStakingV2(20, 10)
+    staking, token, maxStakersPerAddress, minWithdrawalBlocks,
+  } = await deployAddressStakingV3(20, 10)
   const [owner, guardian] = await ethers.getSigners()
   const minValidatorStake = ethers.parseUnits('100', 18)
   const minQuorumStake = ethers.parseUnits('500', 18)
@@ -29,6 +31,7 @@ export const deploySlashModuleV1 = async (
   const Module = await ethers.getContractFactory('SlashModuleV1')
   const slashModule = await Module.deploy(
     await staking.getAddress(),
+    NETWORK_STAKING_ADDRESS,
     guardian.address,
     sunsetBlock,
     executionDelayBlocks,
@@ -45,14 +48,65 @@ export const deploySlashModuleV1 = async (
     executionDelayBlocks,
     guardian,
     maxStakersPerAddress,
-    minValidatorStake,
     minQuorumStake,
+    minValidatorStake,
+    minWithdrawalBlocks,
     owner,
     quorumCount,
     slashModule,
     staking,
     sunsetBlock,
     token,
+    unslashable: NETWORK_STAKING_ADDRESS,
+  }
+}
+
+/**
+ * Deploys a slash module owning a live-V2-shaped AddressStakingV2 contract (without V3 views).
+ */
+export const deploySlashModuleV1WithV2 = async (
+  executionDelayBlocks = 5,
+  quorumCount = 2,
+  guardianSunsetBlocks = 1000,
+) => {
+  const {
+    staking, token, maxStakersPerAddress, minWithdrawalBlocks,
+  } = await deployAddressStakingV2(20, 10)
+  const [owner, guardian] = await ethers.getSigners()
+  const minValidatorStake = ethers.parseUnits('100', 18)
+  const minQuorumStake = ethers.parseUnits('500', 18)
+  const sunsetBlock = BigInt(await ethers.provider.getBlockNumber()) + BigInt(guardianSunsetBlocks)
+
+  const Module = await ethers.getContractFactory('SlashModuleV1')
+  const slashModule = await Module.deploy(
+    await staking.getAddress(),
+    NETWORK_STAKING_ADDRESS,
+    guardian.address,
+    sunsetBlock,
+    executionDelayBlocks,
+    quorumCount,
+    minValidatorStake,
+    minQuorumStake,
+    [OFFENSE_EQUIVOCATION, OFFENSE_INVALID_BLOCK],
+    [1500, 500],
+  )
+  await slashModule.waitForDeployment()
+  await staking.transferOwnership(await slashModule.getAddress())
+
+  return {
+    executionDelayBlocks,
+    guardian,
+    maxStakersPerAddress,
+    minQuorumStake,
+    minValidatorStake,
+    minWithdrawalBlocks,
+    owner,
+    quorumCount,
+    slashModule,
+    staking,
+    sunsetBlock,
+    token,
+    unslashable: NETWORK_STAKING_ADDRESS,
   }
 }
 

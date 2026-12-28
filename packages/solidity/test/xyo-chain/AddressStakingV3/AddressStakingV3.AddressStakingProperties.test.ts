@@ -1,7 +1,7 @@
 import { expect } from 'chai'
 
 import {
-  advanceBlocks, deployAddressStakingV3, mintAndApprove,
+  advanceBlocks, deployAddressStakingV3, mintAndApprove, NETWORK_STAKING_ADDRESS,
 } from '../helpers/index.js'
 import { ethers, loadFixture } from '../helpers/network.js'
 
@@ -177,8 +177,8 @@ describe('AddressStakingV3.AddressStakingProperties', () => {
     })
   })
 
-  describe('pendingByAddressStaked', () => {
-    it('should reflect the amount after removal', async () => {
+  describe('atRiskPendingByAddressStaked', () => {
+    it('should reflect in-window pending amount after removal', async () => {
       const [_, staker, staked1, staked2] = await ethers.getSigners()
       const { staking, token } = await loadFixture(deployAddressStakingV3)
 
@@ -187,10 +187,10 @@ describe('AddressStakingV3.AddressStakingProperties', () => {
       await staking.connect(staker).addStake(staked2, amount / 2n)
       await staking.connect(staker).removeStake(0)
 
-      expect(await staking.pendingByAddressStaked(staked1)).to.equal(amount / 2n)
-      expect(await staking.pendingByAddressStaked(staked2)).to.equal(0n)
+      expect(await staking.atRiskPendingByAddressStaked(staked1)).to.equal(amount / 2n)
+      expect(await staking.atRiskPendingByAddressStaked(staked2)).to.equal(0n)
     })
-    it('should be 0 after withdraw', async () => {
+    it('should drop to 0 once pending stake becomes withdrawable even before withdraw', async () => {
       const [_, staker, staked1] = await ethers.getSigners()
       const {
         staking, token, minWithdrawalBlocks,
@@ -199,10 +199,23 @@ describe('AddressStakingV3.AddressStakingProperties', () => {
       await mintAndApprove(token, staker, staking, amount)
       await staking.connect(staker).addStake(staked1, amount)
       await staking.connect(staker).removeStake(0)
-      await advanceBlocks(minWithdrawalBlocks)
-      await staking.connect(staker).withdrawStake(0)
+      expect(await staking.atRiskPendingByAddressStaked(staked1)).to.equal(amount)
 
-      expect(await staking.pendingByAddressStaked(staked1)).to.equal(0n)
+      await advanceBlocks(minWithdrawalBlocks)
+      expect(await staking.atRiskPendingByAddressStaked(staked1)).to.equal(0n)
+
+      await staking.connect(staker).withdrawStake(0)
+      expect(await staking.atRiskPendingByAddressStaked(staked1)).to.equal(0n)
+    })
+    it('should always return 0 for the unslashable network staking address', async () => {
+      const [_, staker] = await ethers.getSigners()
+      const { staking, token } = await loadFixture(deployAddressStakingV3)
+
+      await mintAndApprove(token, staker, staking, amount)
+      await staking.connect(staker).addStake(NETWORK_STAKING_ADDRESS, amount)
+      await staking.connect(staker).removeStake(0)
+
+      expect(await staking.atRiskPendingByAddressStaked(NETWORK_STAKING_ADDRESS)).to.equal(0n)
     })
   })
 
@@ -323,6 +336,13 @@ describe('AddressStakingV3.AddressStakingProperties', () => {
       const withdrawnForStaker = await staking.withdrawnByStaker(staker)
 
       expect(withdrawnForStaker).to.equal(amount)
+    })
+  })
+
+  describe('unlimitedStakerAddress', () => {
+    it('should be the network staking address', async () => {
+      const { staking } = await loadFixture(deployAddressStakingV3)
+      expect(await staking.unlimitedStakerAddress()).to.equal(NETWORK_STAKING_ADDRESS)
     })
   })
 })

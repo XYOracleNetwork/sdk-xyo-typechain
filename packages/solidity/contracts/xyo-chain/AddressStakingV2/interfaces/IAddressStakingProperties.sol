@@ -27,8 +27,4 @@ interface IAddressStakingProperties {
     function activeByAddressStaked(
         address staked
     ) external view returns (uint256);
-
-    function pendingByAddressStaked(
-        address staked
-    ) external view returns (uint256);
 }
